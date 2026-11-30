@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lucky Dice</title>
+<meta property="og:title" content="Lucky Dice">
+<meta property="og:description" content="Join the game, pick a colour, and roll.">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: light; --board:#f6f5f1; --ink:#23272b; --muted:#7b8087; --frame:#c9ccd1; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body {
+    display: flex; flex-direction: column; height: 100dvh; background: #dfe1e4; color: var(--ink);
+    font: 500 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 16px 6px; }
+  h1 { font: 700 28px/1 "Caveat", cursive; margin: 0; white-space: nowrap; }
+  #turn { font: 700 24px/1 "Caveat", cursive; text-align: right; }
+  .scores { display: flex; gap: 8px; padding: 2px 10px 10px; min-height: 76px; }
+  .p { flex: 1; min-width: 0; border-radius: 10px; background: #fff; border: 2px solid transparent; padding: 6px 4px; text-align: center; opacity: .55; }
+  .p.on { opacity: 1; border-color: currentColor; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,.12); }
+  .p small { display: block; font-size: 12px; font-weight: 650; }
+  .p b { display: block; font-size: 22px; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .p i { display: block; height: 4px; border-radius: 2px; background: #e6e7ea; margin: 4px 6px 0; overflow: hidden; }
+  .p i u { display: block; height: 100%; background: currentColor; }
+  .boardwrap { flex: 1; min-height: 0; padding: 0 10px; }
+  .board {
+    position: relative; width: 100%; height: 100%;
+    background: radial-gradient(120% 90% at 30% 10%, #fff 0%, rgba(255,255,255,0) 60%), var(--board);
+    border: 5px solid var(--frame); border-radius: 14px;
+    box-shadow: 0 1px 0 #fff inset, 0 6px 18px rgba(0,0,0,.12); overflow: hidden;
+  }
+  .table { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 16px; text-align: center; }
+  .die {
+    width: 132px; height: 132px; border-radius: 26px; background: #fff; border: 4px solid var(--ink);
+    display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 16px; gap: 4px;
+    box-shadow: 0 8px 0 rgba(0,0,0,.12);
+  }
+  .die span { border-radius: 50%; align-self: center; justify-self: center; width: 22px; height: 22px; background: transparent; }
+  .die span.on { background: currentColor; }
+  .die.roll { animation: shake .45s ease-out; }
+  @keyframes shake { 0% { transform: rotate(-18deg) scale(.9); } 40% { transform: rotate(14deg) scale(1.06); } 70% { transform: rotate(-6deg); } 100% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .die.roll { animation: none; } }
+  #pot { font: 700 40px/1 "Caveat", cursive; }
+  #event { color: var(--muted); min-height: 42px; max-width: 300px; }
+  footer { display: flex; gap: 10px; padding: 10px 10px 4px; }
+  .sub { display: flex; justify-content: center; gap: 18px; padding: 0 10px 10px; }
+  button { font-family: inherit; }
+  footer button, .panel .act {
+    flex: 1; min-height: 56px; border-radius: 12px; border: 1.5px solid #b9bdc3; background: #fff;
+    color: var(--ink); font: 600 18px/1 inherit; font-family: inherit;
+  }
+  .panel .act { min-height: 48px; font-size: 16px; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .4; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .panel {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(246,245,241,.97); text-align: center; padding: 18px; gap: 12px; overflow-y: auto;
+  }
+  .panel.show { display: flex; }
+  .panel h2 { font: 700 44px/1 "Caveat", cursive; margin: 0; }
+  .panel p { margin: 0; color: var(--muted); max-width: 320px; }
+  .seats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 340px; }
+  .seat {
+    min-height: 80px; border-radius: 14px; border: 3px solid currentColor; background: #fff; color: inherit;
+    font: 700 26px/1.1 "Caveat", cursive; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  }
+  .seat span { font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--muted); }
+  .seat.mine { color: #fff !important; }
+  .seat.mine span { color: rgba(255,255,255,.85); }
+  .seat.taken { opacity: .45; }
+  .panel .act { flex: none; width: 100%; max-width: 340px; }
+  .row { display: flex; gap: 14px; }
+  .link { background: none; border: 0; color: var(--muted); font-size: 14px; text-decoration: underline; min-height: 40px; }
+</style>
+</head>
+<body>
+<header><h1>Lucky Dice</h1><div id="turn"></div></header>
+<div class="scores" id="scores"></div>
+<div class="boardwrap">
+  <div class="board">
+    <div class="table">
+      <div class="die" id="die"></div>
+      <div id="pot"></div>
+      <div id="event"></div>
+    </div>
+    <div class="panel show" id="lobby">
+      <h2>Pick your colour</h2>
+      <p id="lobbyNote">Connecting…</p>
+      <div class="seats" id="seats"></div>
+      <button class="act primary" id="start" disabled>Start game</button>
+      <button class="act" id="invite">Copy invite link</button>
+      <div class="row">
+        <button class="link" id="clear">Clear all seats</button>
+        <button class="link" id="newroom">New room</button>
+      </div>
+      <p>First to 50 wins. Roll to add to your turn total, hold to bank it. Roll a 1 and the turn total is gone.</p>
+    </div>
+    <div class="panel" id="win">
+      <h2 id="winH"></h2>
+      <p id="winText"></p>
+      <button class="act primary" id="again">Back to lobby</button>
+    </div>
+  </div>
+</div>
+<footer>
+  <button id="roll" class="primary">Roll</button>
+  <button id="hold">Hold</button>
+</footer>
+<div class="sub" id="sub">
+  <button class="link" id="skip">Skip turn</button>
+  <button class="link" id="end">End game</button>
+</div>
+
+<script src="mqtt.min.js"></script>
+<script>
+(() => {
+  const PL = [
+    { name: 'Red', c: '#d5343c' }, { name: 'Blue', c: '#2563c9' },
+    { name: 'Green', c: '#1f9a7c' }, { name: 'Orange', c: '#d97f12' }
+  ];
+  const TARGET = 50;
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  const $ = id => document.getElementById(id);
+  const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+  const PIPS = { 0: [], 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+  let room = (location.hash.match(/^#([a-z0-9]{6,12})$/) || [])[1];
+  if (!room) { room = rid(8); location.replace('#' + room); }
+  window.addEventListener('hashchange', () => location.reload());
+  const BASE = 'f8dice/v1/' + room;
+
+  let myId;
+  try { myId = localStorage.getItem('dab-id'); if (!myId) { myId = rid(12); localStorage.setItem('dab-id', myId); } }
+  catch (_) { myId = rid(12); }
+
+  let seats = ['', '', '', ''], seatTs = [0, 0, 0, 0];
+  let G = { rev: 0, started: false, order: [], turn: 0, scores: [0, 0, 0, 0], pot: 0, die: 0, ev: '', by: -1 };
+  let online = 0, ready = false, shownRev = 0;
+
+  function norm(d) {
+    const order = Array.isArray(d.order) ? d.order.filter(i => Number.isInteger(i) && i >= 0 && i < 4).slice(0, 4) : [];
+    const n = order.length || 1, num = (x, max) => Number.isInteger(x) && x >= 0 && x <= max ? x : 0;
+    return {
+      rev: d.rev, started: !!d.started && order.length >= 2, order,
+      turn: Number.isInteger(d.turn) ? ((d.turn % n) + n) % n : 0,
+      scores: Array.isArray(d.scores) && d.scores.length === 4 ? d.scores.map(x => num(x, 999)) : [0, 0, 0, 0],
+      pot: num(d.pot, 999), die: num(d.die, 6),
+      ev: ['roll', 'bust', 'hold', 'skip'].includes(d.ev) ? d.ev : '', by: Number.isInteger(d.by) && d.by >= 0 && d.by < 4 ? d.by : -1
+    };
+  }
+  const mySeat = () => seats.indexOf(myId);
+  const taken = () => [0, 1, 2, 3].filter(i => seats[i]);
+  const winner = () => G.started ? G.order.find(i => G.scores[i] >= TARGET) : undefined;
+  const current = () => G.order[G.turn];
+
+  const clients = [];
+  function pub(sub, obj, retain) {
+    const msg = JSON.stringify(obj);
+    clients.forEach(c => { if (c.connected) c.publish(BASE + '/' + sub, msg, { qos: 1, retain: !!retain }); });
+  }
+  function onMsg(topic, payload) {
+    let d; try { d = JSON.parse(payload.toString()); } catch (_) { return; }
+    if (!d || typeof d !== 'object') return;
+    const sub = topic.slice(BASE.length + 1);
+    if (sub === 'state') {
+      if (Number.isInteger(d.rev) && d.rev > G.rev) { G = norm(d); render(); }
+    } else if (sub.startsWith('seat/')) {
+      const i = +sub.slice(5);
+      if (!(i >= 0 && i < 4) || typeof d.id !== 'string' || typeof d.ts !== 'number') return;
+      if (d.ts > seatTs[i] || (d.ts === seatTs[i] && d.id > seats[i])) { seats[i] = d.id.slice(0, 24); seatTs[i] = d.ts; render(); }
+    } else if (sub === 'hello' && d.from !== myId) {
+      setTimeout(() => {
+        const me = mySeat();
+        if (me >= 0) pub('seat/' + me, { id: myId, ts: seatTs[me] }, true);
+        if (G.rev > 0) pub('state', G, true);
+      }, 150 + Math.random() * 500);
+    }
+  }
+  function connect() {
+    if (typeof mqtt === 'undefined') { $('lobbyNote').textContent = 'Could not load the game connection. Reload the page.'; return; }
+    BROKERS.forEach(url => {
+      const c = mqtt.connect(url, { clientId: 'dice_' + rid(10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000, keepalive: 30 });
+      clients.push(c);
+      c.on('connect', () => {
+        c.subscribe(BASE + '/#', { qos: 1 }, () => {
+          c.publish(BASE + '/hello', JSON.stringify({ from: myId }), { qos: 0 });
+          if (!ready) setTimeout(() => { ready = true; render(); }, 1200);
+        });
+        count();
+      });
+      c.on('close', count); c.on('offline', count); c.on('error', () => {});
+      c.on('message', onMsg);
+    });
+    setTimeout(() => { if (!online) $('lobbyNote').textContent = "Can't reach the game server yet. Still trying…"; }, 10000);
+  }
+  function count() { online = clients.filter(c => c.connected).length; render(); }
+  function setState(patch) { G = Object.assign({}, G, patch, { rev: G.rev + 1 }); pub('state', G, true); render(); }
+  function setSeat(i, id) { seatTs[i] = Math.max(Date.now(), seatTs[i] + 1); seats[i] = id; pub('seat/' + i, { id, ts: seatTs[i] }, true); }
+
+  function renderLobby() {
+    const me = mySeat(), box = $('seats'), ok = online > 0 && ready;
+    box.textContent = '';
+    PL.forEach((p, i) => {
+      const b = document.createElement('button'), s = document.createElement('span'), who = seats[i];
+      b.className = 'seat' + (i === me ? ' mine' : who ? ' taken' : '');
+      b.style.color = p.c; if (i === me) b.style.background = p.c;
+      b.append(p.name); s.textContent = i === me ? 'You (tap to leave)' : who ? 'Taken' : 'Free'; b.append(s);
+      b.disabled = !ok || (who && i !== me);
+      b.onclick = () => {
+        if (i === me) setSeat(i, '');
+        else if (!seats[i]) { if (me >= 0) setSeat(me, ''); setSeat(i, myId); }
+        render();
+      };
+      box.append(b);
+    });
+    $('start').disabled = !ok || me < 0 || taken().length < 2;
+    $('clear').style.visibility = ok && taken().length ? 'visible' : 'hidden';
+    const n = taken().length;
+    $('lobbyNote').textContent = !online ? 'Connecting…' : !ready ? 'Loading the room…'
+      : me < 0 ? 'Tap a free colour to join. Room ' + room + '.'
+      : n < 2 ? 'You are in. Send the invite link to the others.'
+      : n + ' players in. Anyone seated can start.';
+  }
+  $('start').onclick = () => {
+    if (mySeat() < 0 || taken().length < 2) return;
+    const order = taken();
+    setState({ started: true, order, turn: Math.floor(Math.random() * order.length), scores: [0, 0, 0, 0], pot: 0, die: 0, ev: '', by: -1 });
+  };
+  $('clear').onclick = () => { [0, 1, 2, 3].forEach(i => { if (seats[i]) setSeat(i, ''); }); render(); };
+  $('newroom').onclick = () => { location.hash = '#' + rid(8); };
+  $('invite').onclick = async () => {
+    const url = location.href, btn = $('invite');
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Lucky Dice', text: 'Join my Lucky Dice game', url }); return; }
+      await navigator.clipboard.writeText(url); btn.textContent = 'Link copied';
+    } catch (_) { btn.textContent = 'Copy the address from your browser'; }
+    setTimeout(() => { btn.textContent = 'Copy invite link'; }, 2500);
+  };
+  $('again').onclick = () => setState({ started: false });
+  $('end').onclick = () => setState({ started: false });
+  const next = () => (G.turn + 1) % G.order.length;
+  const myTurn = () => G.started && winner() === undefined && online > 0 && mySeat() >= 0 && current() === mySeat();
+  $('skip').onclick = () => { if (G.started && winner() === undefined) setState({ turn: next(), pot: 0, ev: 'skip', by: current() }); };
+  $('roll').onclick = () => {
+    if (!myTurn()) return;
+    let b; do { b = crypto.getRandomValues(new Uint8Array(1))[0]; } while (b >= 252); // 252 = 6 x 42, keeps the die fair
+    const d = 1 + b % 6, me = mySeat();
+    if (d === 1) setState({ die: 1, pot: 0, turn: next(), ev: 'bust', by: me });
+    else setState({ die: d, pot: G.pot + d, ev: 'roll', by: me });
+  };
+  $('hold').onclick = () => {
+    if (!myTurn() || !G.pot) return;
+    const me = mySeat(), scores = G.scores.slice(); scores[me] += G.pot;
+    setState({ scores, pot: 0, turn: scores[me] >= TARGET ? G.turn : next(), ev: 'hold', by: me });
+  };
+
+  function render() {
+    const me = mySeat(), w = winner(), over = w !== undefined;
+    $('lobby').classList.toggle('show', !G.started);
+    $('win').classList.toggle('show', over);
+    const playing = G.started && !over;
+    document.querySelector('footer').style.display = playing ? 'flex' : 'none';
+    $('sub').style.display = playing ? 'flex' : 'none';
+    $('roll').disabled = !myTurn(); $('hold').disabled = !myTurn() || !G.pot;
+    $('skip').disabled = $('end').disabled = me < 0 || !online;
+    const sc = $('scores'), t = $('turn'); sc.textContent = '';
+    if (!G.started) { t.textContent = 'Lobby'; t.style.color = '#7b8087'; renderLobby(); return; }
+    G.order.forEach(i => {
+      const d = document.createElement('div'), s = document.createElement('small'), b = document.createElement('b'), bar = document.createElement('i'), fill = document.createElement('u');
+      d.className = 'p' + (!over && current() === i ? ' on' : ''); d.style.color = PL[i].c;
+      s.textContent = PL[i].name + (i === me ? ' (you)' : ''); b.textContent = G.scores[i];
+      fill.style.width = Math.min(100, G.scores[i] / TARGET * 100) + '%'; bar.append(fill); d.append(s, b, bar); sc.append(d);
+    });
+    const die = $('die'); die.textContent = '';
+    for (let k = 0; k < 9; k++) { const p = document.createElement('span'); if (PIPS[G.die].includes(k)) p.className = 'on'; die.append(p); }
+    die.style.color = G.by >= 0 ? PL[G.by].c : '#23272b';
+    if (G.rev !== shownRev && (G.ev === 'roll' || G.ev === 'bust')) { die.classList.remove('roll'); void die.offsetWidth; die.classList.add('roll'); }
+    shownRev = G.rev;
+    const who = G.by >= 0 ? (G.by === me ? 'You' : PL[G.by].name) : '';
+    $('pot').textContent = 'Turn total: ' + G.pot;
+    $('event').textContent = G.ev === 'bust' ? who + ' rolled a 1. Turn total lost!'
+      : G.ev === 'hold' ? who + ' banked the points.'
+      : G.ev === 'roll' ? who + ' rolled a ' + G.die + '. Roll again or hold?'
+      : G.ev === 'skip' ? who + (who === 'You' ? ' were' : ' was') + ' skipped.' : 'Roll to begin.';
+    if (over) {
+      t.textContent = 'Game over'; t.style.color = '#7b8087';
+      const hEl = $('winH'); hEl.textContent = w === me ? 'You win!' : PL[w].name + ' wins!'; hEl.style.color = PL[w].c;
+      $('winText').textContent = G.order.map(i => PL[i].name + ' ' + G.scores[i]).join(' · ');
+      $('again').disabled = me < 0;
+    } else if (!online) { t.textContent = 'Reconnecting…'; t.style.color = '#7b8087'; }
+    else { const c = current(); t.textContent = c === me ? 'Your turn' : PL[c].name + "'s turn"; t.style.color = PL[c].c; }
+  }
+
+  render();
+  connect();
+})();
+</script>
+</body>
+</html>
